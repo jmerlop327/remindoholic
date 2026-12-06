@@ -115,8 +115,15 @@
 
         <p id="streak-message" class="streak-message"></p>
 
+        <div class="level-summary">
+          <p id="streak-next" class="streak-next"></p>
+          <p id="streak-goal" class="streak-goal"></p>
+        </div>
+        <div id="level-track" class="level-track" role="progressbar" aria-label="Nivel de sobriedad" aria-valuemin="0" aria-valuemax="25" aria-valuenow="0"></div>
+
         <div class="streak-meta">
           <span class="meta-chip"><span aria-hidden="true">📅</span> <span id="streak-since"></span></span>
+          <span id="best-level-chip" class="meta-chip" hidden>🏅 Mejor 0/25</span>
           <span class="meta-chip"><span aria-hidden="true">🍹</span> Sin fresquitas</span>
         </div>
       </article>

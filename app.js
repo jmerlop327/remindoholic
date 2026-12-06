@@ -63,6 +63,34 @@
 
   const CONFETTI = ['🍋', '🍹', '✨', '🥳', '💚', '🍒', '⭐', '🫧', '🎉', '🥂', '🍊', '💫'];
 
+  const LEVELS = [
+    { days: 2, name: 'Chimpancé de la sequía' },
+    { days: 4, name: 'Gorila pecho plateado de la sabana' },
+    { days: 7, name: 'Rinoceronte de la estepa sedienta' },
+    { days: 9, name: 'Mastodonte del grifo cerrado' },
+    { days: 12, name: 'Cocodrilo de la cantimplora' },
+    { days: 14, name: 'Caudillo de la barra vacía' },
+    { days: 17, name: 'Adalid del agua con gas' },
+    { days: 19, name: 'Cid Campeador de la sobriedad' },
+    { days: 22, name: 'Coloso de la terraza sin cerveza' },
+    { days: 24, name: 'Tanque de la templanza' },
+    { days: 27, name: 'Gigante del botellín' },
+    { days: 29, name: 'Emperador de la sequía' },
+    { days: 32, name: 'Faraón del grifo de oro' },
+    { days: 34, name: 'Dragón de la hidratación' },
+    { days: 37, name: 'Fénix de la resaca evitada' },
+    { days: 39, name: 'Hércules del aperitivo sin alcohol' },
+    { days: 42, name: 'Semidiós de la ronda de agua' },
+    { days: 44, name: 'Mito de la barra vacía' },
+    { days: 47, name: 'Leyenda del hígado feliz' },
+    { days: 49, name: 'Guardián de la sobriedad' },
+    { days: 52, name: 'Campeón de la cuenta sin alcohol' },
+    { days: 54, name: 'Héroe de la moderación' },
+    { days: 57, name: 'Elegido de la sequía' },
+    { days: 59, name: 'Inmortal del agua con gas' },
+    { days: 62, name: 'Titán de la sobriedad absoluta' },
+  ];
+
   const el = {};
   let state = null;
   let serviceWorkerReady = null;
@@ -120,6 +148,10 @@
     el.streakNumber = document.getElementById('streak-number');
     el.streakUnit = document.getElementById('streak-unit');
     el.streakMessage = document.getElementById('streak-message');
+    el.streakNext = document.getElementById('streak-next');
+    el.streakGoal = document.getElementById('streak-goal');
+    el.levelTrack = document.getElementById('level-track');
+    el.bestLevelChip = document.getElementById('best-level-chip');
     el.streakSince = document.getElementById('streak-since');
 
     el.dailyTitle = document.getElementById('daily-title');
@@ -276,12 +308,21 @@
     const today = getTodayISO();
     const lastDrinkDate = raw.lastDrinkDate > today ? today : raw.lastDrinkDate;
     const install = raw.install && typeof raw.install === 'object' ? raw.install : {};
+    const currentLevel = getLevelInfo(daysBetween(lastDrinkDate, today)).level;
+    const hasStoredBestLevel = Number.isInteger(raw.bestLevel) && raw.bestLevel >= 0;
+    const storedBestLevel = hasStoredBestLevel ? Math.min(raw.bestLevel, LEVELS.length) : currentLevel;
+    const hasStoredNotifiedLevel = Number.isInteger(raw.notifiedLevel) && raw.notifiedLevel >= 0;
+    const storedNotifiedLevel = hasStoredNotifiedLevel
+      ? Math.min(raw.notifiedLevel, LEVELS.length)
+      : currentLevel;
 
     return {
       version: 1,
       name,
       lastDrinkDate,
       createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+      bestLevel: storedBestLevel,
+      notifiedLevel: storedNotifiedLevel,
       lastCheckInDate:
         isValidISODate(raw.lastCheckInDate) && raw.lastCheckInDate <= today
           ? raw.lastCheckInDate
@@ -453,11 +494,14 @@
     if (!valid) return;
 
     const drankToday = lastDrinkDate === today;
+    const initialLevel = getLevelInfo(daysBetween(lastDrinkDate, today)).level;
     state = {
       version: 1,
       name: name.slice(0, 32),
       lastDrinkDate,
       createdAt: new Date().toISOString(),
+      bestLevel: initialLevel,
+      notifiedLevel: initialLevel,
       lastCheckInDate: drankToday ? today : null,
       lastCheckInAnswer: drankToday ? 'yes' : null,
       sincerityCheckDate: drankToday ? addDaysISO(today, SINCERITY_DELAY_DAYS) : null,
@@ -501,6 +545,8 @@
         ? 'La cuenta empieza hoy'
         : `Desde el ${formatLongDate(state.lastDrinkDate)}`;
 
+    renderLevel(streak);
+
     el.greetingTitle.textContent = relapsedToday
       ? 'Hoy se vuelve a empezar.'
       : streak >= 30
@@ -533,6 +579,67 @@
     }
 
     document.title = `${streak} ${streak === 1 ? 'día' : 'días'} sin fresquita · Remindoholic`;
+  }
+
+  function renderLevel(streak) {
+    const info = getLevelInfo(streak);
+    let shouldSave = false;
+
+    if (info.level > state.bestLevel) {
+      state.bestLevel = info.level;
+      shouldSave = true;
+    }
+
+    if (info.level > state.notifiedLevel) {
+      state.notifiedLevel = info.level;
+      shouldSave = true;
+      showToast(`¡Nuevo nivel: ${info.name}! 🏅`, 4800);
+    } else if (info.level < state.notifiedLevel) {
+      state.notifiedLevel = info.level;
+      shouldSave = true;
+    }
+
+    if (shouldSave) saveLocalOnly();
+
+    el.streakNext.textContent =
+      info.level > 0
+        ? `Nivel ${info.level}/25 · ${info.name}`
+        : 'Nivel 0/25 · Calentando motores';
+
+    if (info.level >= LEVELS.length) {
+      el.streakGoal.textContent = 'Nivel máximo: ya no hay escalera, solo leyenda.';
+    } else {
+      const next = LEVELS[info.level];
+      const remaining = next.days - streak;
+      el.streakGoal.textContent = `A ${remaining} ${remaining === 1 ? 'día' : 'días'} del ${next.name}`;
+    }
+
+    el.levelTrack.style.setProperty('--level-progress', `${(info.level / LEVELS.length) * 100}%`);
+    el.levelTrack.setAttribute('aria-valuenow', String(info.level));
+    el.levelTrack.setAttribute(
+      'aria-valuetext',
+      info.level > 0 ? `Nivel ${info.level} de 25: ${info.name}` : 'Nivel 0 de 25'
+    );
+
+    const showBest = state.bestLevel > info.level && state.bestLevel > 0;
+    el.bestLevelChip.hidden = !showBest;
+    el.bestLevelChip.textContent = showBest ? `🏅 Mejor ${state.bestLevel}/25` : '';
+  }
+
+  function getLevelInfo(days) {
+    let level = 0;
+    for (let index = 0; index < LEVELS.length; index += 1) {
+      if (days >= LEVELS[index].days) {
+        level = index + 1;
+      } else {
+        break;
+      }
+    }
+
+    return {
+      level,
+      name: level > 0 ? LEVELS[level - 1].name : 'Calentando motores',
+    };
   }
 
   function getStreakMessage(days, today) {
@@ -634,6 +741,7 @@
     if (answer === 'yes') {
       state.lastDrinkDate = today;
       state.sincerityCheckDate = addDaysISO(today, SINCERITY_DELAY_DAYS);
+      state.notifiedLevel = 0;
     }
 
     state.lastCheckInDate = today;
@@ -712,6 +820,7 @@
         state.lastCheckInDate = today;
         state.lastCheckInAnswer = 'yes';
         state.sincerityCheckDate = addDaysISO(today, SINCERITY_DELAY_DAYS);
+        state.notifiedLevel = 0;
         saveProfile();
         await closeDailyNotification();
         renderDashboard();

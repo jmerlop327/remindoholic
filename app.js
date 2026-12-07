@@ -65,6 +65,7 @@
 
   const LEVELS = [
     { days: 2, name: 'Chimpancé de la sequía' },
+    { days: 3, name: 'Orangután de pelo rojo' },
     { days: 4, name: 'Gorila pecho plateado de la sabana' },
     { days: 7, name: 'Rinoceronte de la estepa sedienta' },
     { days: 9, name: 'Mastodonte del grifo cerrado' },
@@ -135,6 +136,13 @@
   function cacheElements() {
     el.onboarding = document.getElementById('screen-onboarding');
     el.dashboard = document.getElementById('screen-dashboard');
+    el.onboardingOpen = document.getElementById('open-onboarding');
+    el.onboardingDialog = document.getElementById('onboarding-dialog');
+    el.onboardingStep1 = document.getElementById('onboarding-step-1');
+    el.onboardingStep2 = document.getElementById('onboarding-step-2');
+    el.onboardingStepLabel = document.getElementById('onboarding-step-label');
+    el.onboardingNext = document.getElementById('onboarding-next');
+    el.onboardingBack = document.getElementById('onboarding-back');
     el.form = document.getElementById('welcome-form');
     el.name = document.getElementById('name');
     el.lastDrink = document.getElementById('last-drink');
@@ -155,9 +163,11 @@
     el.streakSince = document.getElementById('streak-since');
 
     el.dailyTitle = document.getElementById('daily-title');
+    el.dailyBadge = document.getElementById('daily-badge');
     el.dailyCopy = document.getElementById('daily-copy');
     el.dailyActions = document.getElementById('daily-actions');
-    el.dailyDone = document.getElementById('daily-done');
+    el.dailyCard = document.querySelector('.daily-card');
+    el.checkToday = document.getElementById('check-today');
     el.btnNo = document.getElementById('btn-no');
     el.btnYes = document.getElementById('btn-yes');
 
@@ -171,6 +181,10 @@
   }
 
   function bindEvents() {
+    el.onboardingOpen.addEventListener('click', openOnboardingDialog);
+    el.onboardingNext.addEventListener('click', handleOnboardingNext);
+    el.onboardingBack.addEventListener('click', () => showOnboardingStep(1));
+    el.onboardingDialog.addEventListener('close', () => showOnboardingStep(1));
     el.form.addEventListener('submit', handleWelcomeSubmit);
     el.name.addEventListener('input', () => clearFieldError('name'));
     el.lastDrink.addEventListener('input', () => clearFieldError('date'));
@@ -437,6 +451,44 @@
     el.onboarding.hidden = false;
     el.dashboard.hidden = true;
     el.lastDrink.max = getTodayISO();
+    openOnboardingDialog();
+  }
+
+  function openOnboardingDialog() {
+    if (!el.onboardingDialog) return;
+    setDateMax();
+    clearFieldError('name');
+    clearFieldError('date');
+    if (!el.onboardingDialog.open) {
+      if (typeof el.onboardingDialog.showModal === 'function') {
+        el.onboardingDialog.showModal();
+      } else {
+        el.onboardingDialog.setAttribute('open', '');
+      }
+    }
+    showOnboardingStep(1);
+  }
+
+  function showOnboardingStep(step) {
+    const firstStep = step === 1;
+    el.onboardingStep1.hidden = !firstStep;
+    el.onboardingStep2.hidden = firstStep;
+    el.onboardingStepLabel.textContent = firstStep ? 'Paso 1 de 2' : 'Paso 2 de 2';
+    el.onboardingDialog.setAttribute(
+      'aria-labelledby',
+      firstStep ? 'onboarding-name-title' : 'onboarding-date-title'
+    );
+
+    if (el.onboardingDialog.open) {
+      const target = firstStep ? el.name : el.lastDrink;
+      window.setTimeout(() => target.focus(), 80);
+    }
+  }
+
+  function handleOnboardingNext() {
+    if (validateNameField()) {
+      showOnboardingStep(2);
+    }
   }
 
   function showDashboard() {
@@ -454,44 +506,71 @@
     }
   }
 
-  async function handleWelcomeSubmit(event) {
-    event.preventDefault();
-
+  function validateNameField() {
     const name = el.name.value.trim();
-    const lastDrinkDate = el.lastDrink.value;
-    const today = getTodayISO();
-    let valid = true;
-
     clearFieldError('name');
-    clearFieldError('date');
 
     if (!name) {
       el.nameError.textContent = 'Necesito un nombre o mote para poder saludarte.';
       el.name.setAttribute('aria-invalid', 'true');
       el.name.focus();
-      valid = false;
+      return false;
     }
+
+    return true;
+  }
+
+  function validateDateField() {
+    const lastDrinkDate = el.lastDrink.value;
+    const today = getTodayISO();
+    clearFieldError('date');
 
     if (!lastDrinkDate) {
       el.dateError.textContent = 'Elige el último día que tomaste una fresquita.';
       el.lastDrink.setAttribute('aria-invalid', 'true');
-      if (!name) {
-        /* El foco ya está en el nombre. */
-      } else {
-        el.lastDrink.focus();
-      }
-      valid = false;
-    } else if (!isValidISODate(lastDrinkDate)) {
-      el.dateError.textContent = 'Esa fecha no parece válida. Revisa el día.';
-      el.lastDrink.setAttribute('aria-invalid', 'true');
-      valid = false;
-    } else if (lastDrinkDate > today) {
-      el.dateError.textContent = 'La fecha no puede ser futura. Aún no sabemos beber del mañana.';
-      el.lastDrink.setAttribute('aria-invalid', 'true');
-      valid = false;
+      el.lastDrink.focus();
+      return false;
     }
 
-    if (!valid) return;
+    if (!isValidISODate(lastDrinkDate)) {
+      el.dateError.textContent = 'Esa fecha no parece válida. Revisa el día.';
+      el.lastDrink.setAttribute('aria-invalid', 'true');
+      el.lastDrink.focus();
+      return false;
+    }
+
+    if (lastDrinkDate > today) {
+      el.dateError.textContent = 'La fecha no puede ser futura. Aún no sabemos beber del mañana.';
+      el.lastDrink.setAttribute('aria-invalid', 'true');
+      el.lastDrink.focus();
+      return false;
+    }
+
+    return true;
+  }
+
+  async function handleWelcomeSubmit(event) {
+    event.preventDefault();
+
+    if (!el.onboardingStep2.hidden) {
+      if (!validateDateField()) return;
+    }
+
+    if (!validateNameField()) {
+      showOnboardingStep(1);
+      return;
+    }
+
+    if (el.onboardingStep2.hidden) {
+      showOnboardingStep(2);
+      return;
+    }
+
+    const name = el.name.value.trim();
+    const lastDrinkDate = el.lastDrink.value;
+    const today = getTodayISO();
+
+    if (!validateDateField()) return;
 
     const drankToday = lastDrinkDate === today;
     const initialLevel = getLevelInfo(daysBetween(lastDrinkDate, today)).level;
@@ -516,6 +595,7 @@
     };
 
     saveProfile();
+    if (el.onboardingDialog.open) el.onboardingDialog.close();
     showDashboard();
     renderDashboard();
     lastSeenDay = today;
@@ -561,21 +641,22 @@
     el.streakPill.textContent = relapsedToday ? '🫠 Racha reiniciada' : '🌱 En racha';
 
     if (answeredToday) {
-      el.dailyTitle.textContent = relapsedToday
-        ? 'Chequeo de hoy: racha reiniciada'
-        : 'Chequeo de hoy: hecho ✅';
-      el.dailyCopy.textContent = 'Ya me lo has contado hoy. No hace falta que me lo repitas dos veces. 😉';
+      el.dailyCard.classList.add('daily-card--done');
+      el.dailyBadge.hidden = true;
+      el.dailyTitle.hidden = true;
+      el.checkToday.hidden = false;
+      el.dailyCopy.hidden = true;
       el.dailyActions.hidden = true;
-      el.dailyDone.hidden = false;
-      el.dailyDone.textContent = relapsedToday
-        ? `Hoy has confesado. Marcador a 0 y a empezar de nuevo. Mañana te pregunto otra vez. 😌`
-        : `Hoy has dicho que no. Llevas ${streak} ${unit}. Mañana te vuelvo a dar la lata. 💪`;
     } else {
+      el.dailyCard.classList.remove('daily-card--done');
+      el.dailyBadge.hidden = false;
+      el.dailyBadge.textContent = '🍺';
+      el.dailyTitle.hidden = false;
       el.dailyTitle.textContent = '¿Ha caído una fresquita?';
-      el.dailyCopy.textContent = 'Sé sincero: si ha caído, lo apuntamos y seguimos. Sin dramas.';
+      el.checkToday.hidden = true;
+      el.dailyCopy.hidden = false;
+      el.dailyCopy.textContent = 'Una respuesta rápida y seguimos.';
       el.dailyActions.hidden = false;
-      el.dailyDone.hidden = true;
-      el.dailyDone.textContent = '';
     }
 
     document.title = `${streak} ${streak === 1 ? 'día' : 'días'} sin fresquita · Remindoholic`;
@@ -603,8 +684,8 @@
 
     el.streakNext.textContent =
       info.level > 0
-        ? `Nivel ${info.level}/25 · ${info.name}`
-        : 'Nivel 0/25 · Calentando motores';
+        ? `Nivel ${info.level}/${LEVELS.length} · ${info.name}`
+        : `Nivel 0/${LEVELS.length} · Calentando motores`;
 
     if (info.level >= LEVELS.length) {
       el.streakGoal.textContent = 'Nivel máximo: ya no hay escalera, solo leyenda.';
@@ -618,12 +699,14 @@
     el.levelTrack.setAttribute('aria-valuenow', String(info.level));
     el.levelTrack.setAttribute(
       'aria-valuetext',
-      info.level > 0 ? `Nivel ${info.level} de 25: ${info.name}` : 'Nivel 0 de 25'
+      info.level > 0
+        ? `Nivel ${info.level} de ${LEVELS.length}: ${info.name}`
+        : `Nivel 0 de ${LEVELS.length}`
     );
 
     const showBest = state.bestLevel > info.level && state.bestLevel > 0;
     el.bestLevelChip.hidden = !showBest;
-    el.bestLevelChip.textContent = showBest ? `🏅 Mejor ${state.bestLevel}/25` : '';
+    el.bestLevelChip.textContent = showBest ? `🏅 Mejor ${state.bestLevel}/${LEVELS.length}` : '';
   }
 
   function getLevelInfo(days) {

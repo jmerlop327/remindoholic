@@ -53,35 +53,15 @@
         </div>
         <p class="kicker">Abstinencia con cero drama</p>
         <h1 id="welcome-title">¿Cuánto llevas<br><span class="text-highlight">sin una fresquita?</span></h1>
-        <p class="lede">Apunta tu última copa y deja que Remindoholic te aguante el pulso. Con cariño, con chistes y con cero juicios.</p>
+        <p class="lede">Tu racha sin fresquitas, con humor y sin sermones. Solo necesitas un nombre y una fecha.</p>
+
+        <div class="landing-actions">
+          <button id="open-onboarding" class="btn btn-primary btn-large" type="button">
+            Empezar mi racha <span aria-hidden="true">→</span>
+          </button>
+          <p class="privacy-note">🔒 Sin registro. Todo se queda en tu dispositivo.</p>
+        </div>
       </div>
-
-      <form id="welcome-form" class="welcome-card" novalidate>
-        <div class="field">
-          <label for="name">¿Cómo te llamamos?</label>
-          <div class="input-wrap">
-            <span class="input-icon" aria-hidden="true">👋</span>
-            <input id="name" name="name" type="text" maxlength="32" autocomplete="given-name" placeholder="Tu nombre o mote" required aria-describedby="name-error">
-          </div>
-          <p id="name-error" class="field-error" role="alert"></p>
-        </div>
-
-        <div class="field">
-          <label for="last-drink">Último día que tomaste…</label>
-          <p class="field-hint">Una fresquita, un refrigerio, un cacharrito… tú sabrás. 😏</p>
-          <div class="input-wrap">
-            <span class="input-icon" aria-hidden="true">📅</span>
-            <input id="last-drink" name="last-drink" type="date" required aria-describedby="last-drink-error">
-          </div>
-          <p id="last-drink-error" class="field-error" role="alert"></p>
-        </div>
-
-        <button id="start-button" class="btn btn-primary btn-large" type="submit">
-          Empezar mi racha <span aria-hidden="true">→</span>
-        </button>
-
-        <p class="privacy-note">🔒 Sin registro. Tus datos se quedan en este dispositivo.</p>
-      </form>
     </section>
 
     <section id="screen-dashboard" class="screen screen--dashboard" aria-labelledby="greeting-title" hidden>
@@ -119,32 +99,31 @@
           <p id="streak-next" class="streak-next"></p>
           <p id="streak-goal" class="streak-goal"></p>
         </div>
-        <div id="level-track" class="level-track" role="progressbar" aria-label="Nivel de sobriedad" aria-valuemin="0" aria-valuemax="25" aria-valuenow="0"></div>
+        <div id="level-track" class="level-track" role="progressbar" aria-label="Nivel de sobriedad" aria-valuemin="0" aria-valuemax="26" aria-valuenow="0"></div>
 
         <div class="streak-meta">
           <span class="meta-chip"><span aria-hidden="true">📅</span> <span id="streak-since"></span></span>
-          <span id="best-level-chip" class="meta-chip" hidden>🏅 Mejor 0/25</span>
+          <span id="best-level-chip" class="meta-chip" hidden>🏅 Mejor 0/26</span>
           <span class="meta-chip"><span aria-hidden="true">🍹</span> Sin fresquitas</span>
         </div>
       </article>
 
-      <section class="daily-card" aria-labelledby="daily-title">
+      <section class="daily-card" aria-labelledby="daily-label">
         <div class="daily-head">
-          <span class="daily-badge" aria-hidden="true">🍺</span>
-          <div>
-            <p class="eyebrow">Chequeo de hoy</p>
+          <span id="daily-badge" class="daily-badge" aria-hidden="true">🍺</span>
+          <div class="daily-heading">
+            <p id="daily-label" class="eyebrow">Último chequeo</p>
             <h2 id="daily-title">¿Ha caído una fresquita?</h2>
+            <p id="check-today" class="check-today" hidden>Hoy <span class="check-mark" aria-hidden="true">✓</span></p>
           </div>
         </div>
 
-        <p id="daily-copy" class="daily-copy">Sé sincero: si ha caído, lo apuntamos y seguimos. Sin dramas.</p>
+        <p id="daily-copy" class="daily-copy">Una respuesta rápida y seguimos.</p>
 
         <div id="daily-actions" class="daily-actions">
           <button id="btn-no" class="btn btn-no" type="button">No, aguanto 💪</button>
           <button id="btn-yes" class="btn btn-yes" type="button">Sí, he caído 🍺</button>
         </div>
-
-        <p id="daily-done" class="daily-done" aria-live="polite" hidden></p>
       </section>
 
       <p class="privacy-foot">🔒 Tus datos viven solo en este dispositivo. Ni servidores, ni cotilleos.</p>
@@ -157,6 +136,50 @@
     <h2 id="modal-title"></h2>
     <p id="modal-text" class="modal-text"></p>
     <div id="modal-actions" class="modal-actions"></div>
+  </dialog>
+
+  <dialog id="onboarding-dialog" class="modal modal--onboarding" aria-labelledby="onboarding-name-title">
+    <div class="modal-glow" aria-hidden="true"></div>
+    <form id="welcome-form" class="onboarding-form" novalidate>
+      <p id="onboarding-step-label" class="onboarding-step-label">Paso 1 de 2</p>
+
+      <div id="onboarding-step-1" class="onboarding-step">
+        <h2 id="onboarding-name-title">¿Cómo te llamas? 👋</h2>
+        <p class="modal-text">Un nombre o mote. Lo que te apetezca.</p>
+
+        <div class="field">
+          <label for="name">Tu nombre</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">👋</span>
+            <input id="name" name="name" type="text" maxlength="32" autocomplete="given-name" placeholder="Nombre o mote" required aria-describedby="name-error">
+          </div>
+          <p id="name-error" class="field-error" role="alert"></p>
+        </div>
+
+        <div class="modal-actions">
+          <button id="onboarding-next" class="btn btn-primary btn-modal" type="button">Continuar</button>
+        </div>
+      </div>
+
+      <div id="onboarding-step-2" class="onboarding-step" hidden>
+        <h2 id="onboarding-date-title">¿Última fresquita? 📅</h2>
+        <p class="modal-text">Elige el último día que tomaste algo. Sin dramas.</p>
+
+        <div class="field">
+          <label for="last-drink">Último día que tomaste</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">📅</span>
+            <input id="last-drink" name="last-drink" type="date" required aria-describedby="last-drink-error">
+          </div>
+          <p id="last-drink-error" class="field-error" role="alert"></p>
+        </div>
+
+        <div class="modal-actions onboarding-actions">
+          <button id="onboarding-back" class="btn btn-modal btn-modal-secondary" type="button">Atrás</button>
+          <button id="start-button" class="btn btn-primary btn-modal" type="submit">Empezar mi racha</button>
+        </div>
+      </div>
+    </form>
   </dialog>
 
   <div id="confetti" class="confetti" aria-hidden="true"></div>

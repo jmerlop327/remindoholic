@@ -1,7 +1,7 @@
 /* Remindoholic — service worker */
 'use strict';
 
-const CACHE_NAME = 'remindoholic-v8';
+const CACHE_NAME = 'remindoholic-v9';
 const CORE_ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.json'];
 const DB_NAME = 'remindoholic';
 const DB_VERSION = 1;

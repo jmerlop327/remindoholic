@@ -65,7 +65,7 @@
 
   const LEVELS = [
     { days: 2, name: 'Chimpancé de la sequía' },
-    { days: 3, name: 'Orangután de pelo rojo' },
+    { days: 3, name: 'Orangután de pelo rojo de secano' },
     { days: 4, name: 'Gorila pecho plateado de la sabana' },
     { days: 7, name: 'Rinoceronte de la estepa sedienta' },
     { days: 9, name: 'Mastodonte del grifo cerrado' },
@@ -175,6 +175,8 @@
     el.modalIcon = document.getElementById('modal-icon');
     el.modalTitle = document.getElementById('modal-title');
     el.modalText = document.getElementById('modal-text');
+    el.modalField = document.getElementById('modal-field');
+    el.modalDate = document.getElementById('modal-date');
     el.modalActions = document.getElementById('modal-actions');
     el.confetti = document.getElementById('confetti');
     el.toast = document.getElementById('toast');
@@ -290,6 +292,22 @@
       month: 'long',
       year: 'numeric',
     }).format(parseISODate(value));
+  }
+
+  function formatFriendlyDate(value) {
+    const date = parseISODate(value);
+    const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'long' }).format(date);
+    const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(date);
+    const day = date.getDate();
+    const capitalized = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+    return `${capitalized} ${day} de ${month}`;
+  }
+
+  function isLongGapPending() {
+    if (!state || !state.lastCheckInDate) return false;
+    const today = getTodayISO();
+    if (state.lastCheckInDate === today) return false;
+    return daysBetween(state.lastCheckInDate, today) > 1;
   }
 
   function setDateMax() {
@@ -777,36 +795,91 @@
 
   async function askDailyIfNeeded() {
     if (!state || !needsDailyCheckIn()) return false;
+    if (needsSincerityCheck()) return false;
+
+    const isGap = isLongGapPending();
 
     const result = await showModal({
-      icon: '🍺',
-      title: '¿Ha caído una fresquita?',
-      text: 'Sé sincero, que aquí no juzgamos. Si hoy ha caído, lo apuntamos y mañana se vuelve a empezar.',
+      icon: isGap ? '😬' : '🍺',
+      title: isGap ? '¿Ha bebido algún refrigerio?' : '¿Ha caído una fresquita?',
+      text: isGap
+        ? `Hace varios días que no me cuentas nada y yo empiezo a ponerme con cuidado. 💭 ¿Ha bebido algún refrigerio desde el ${formatFriendlyDate(state.lastCheckInDate)}? Si no, todo ok: la racha sigue.`
+        : 'Sé sincero, que aquí no juzgamos. Si hoy ha caído, lo apuntamos y mañana se vuelve a empezar.',
       tone: 'gold',
-      context: 'daily',
+      context: isGap ? 'daily-gap' : 'daily',
       buttons: [
         {
           label: 'No, aguanto 💪',
           value: 'no',
           style: 'mint',
+          onClick: async ({ finish }) => finish('no'),
         },
         {
-          label: 'Sí, he caído 🍺',
+          label: 'Sí, he bebido 🍺',
           value: 'yes',
           style: 'secondary',
         },
       ],
     });
 
-    if (result === 'yes' || result === 'no') {
-      await recordDailyAnswer(result);
+    if (result === 'no') {
+      await recordDailyAnswer('no');
       return true;
     }
+
+    if (result === 'yes') {
+      const relapseDay = isGap ? await askRelapseDay() : getTodayISO();
+      await applyRelapse(isValidISODate(relapseDay) ? relapseDay : getTodayISO());
+      return true;
+    }
+
     return false;
+  }
+
+  function askRelapseDay() {
+    return showModal({
+      icon: '🍺',
+      title: '¿Cuál fue tu último día de refresco?',
+      text: 'Sin dramas: anótalo y la nueva racha arranca desde esa fecha. 🥴',
+      tone: 'coral',
+      context: 'relapse-day',
+      field: 'date',
+      dismissible: false,
+      buttons: [
+        {
+          label: 'Anotarlo 💀',
+          value: 'ok',
+          style: 'primary',
+          onClick: async ({ button, finish }) => {
+            const day = el.modalDate ? el.modalDate.value : getTodayISO();
+            if (isValidISODate(day)) finish(day);
+            else finish(getTodayISO());
+          },
+        },
+      ],
+    });
+  }
+
+  async function applyRelapse(relapseDay) {
+    const today = getTodayISO();
+    state.lastDrinkDate = relapseDay;
+    state.lastCheckInDate = today;
+    state.lastCheckInAnswer = 'yes';
+    state.sincerityCheckDate = addDaysISO(today, SINCERITY_DELAY_DAYS);
+    state.notifiedLevel = 0;
+    saveProfile();
+    await closeDailyNotification();
+    renderDashboard();
+    await showAnswerResult('yes');
   }
 
   async function handleDashboardAnswer(answer) {
     if (!state || needsDailyCheckIn() === false) return;
+    if (answer === 'yes') {
+      const relapseDay = isLongGapPending() ? await askRelapseDay() : getTodayISO();
+      await applyRelapse(isValidISODate(relapseDay) ? relapseDay : getTodayISO());
+      return;
+    }
     await recordDailyAnswer(answer);
   }
 
@@ -921,7 +994,7 @@
     return presentation;
   }
 
-  function presentModal({ icon = '🍻', title, text = '', buttons = [], tone = 'gold', context = 'general', dismissible = true }) {
+  function presentModal({ icon = '🍻', title, text = '', buttons = [], tone = 'gold', context = 'general', dismissible = true, field }) {
     return new Promise((resolve) => {
       if (!el.modal) {
         resolve(null);
@@ -934,6 +1007,20 @@
       el.modalText.textContent = text;
       el.modal.dataset.tone = tone;
       el.modalActions.replaceChildren();
+
+      const shouldShowField = field === 'date';
+      if (el.modalField) {
+        el.modalField.hidden = !shouldShowField;
+        if (shouldShowField) {
+          const dateInput = el.modalDate;
+          if (dateInput) {
+            dateInput.max = getTodayISO();
+            if (!isValidISODate(dateInput.value)) {
+              dateInput.value = getTodayISO();
+            }
+          }
+        }
+      }
 
       const controller = new AbortController();
       let settled = false;
@@ -1018,9 +1105,9 @@
 
       el.modal.showModal();
 
-      const firstButton = el.modalActions.querySelector('button');
-      if (firstButton) {
-        requestAnimationFrame(() => firstButton.focus({ preventScroll: true }));
+      const focusTarget = shouldShowField && el.modalDate ? el.modalDate : el.modalActions.querySelector('button');
+      if (focusTarget) {
+        requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
       }
     });
   }

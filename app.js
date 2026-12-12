@@ -912,8 +912,8 @@
       icon: '🤫',
       title: '¿Confesión instantánea?',
       text:
-        'Aquí no juzgamos, pero apuntamos. Si confirmas, la racha se reinicia y mañana se vuelve a empezar. ' +
-        '¿Seguro que ha caído una fresquita? 🍺',
+        'Aquí no juzgamos, pero apuntamos. Si confirmas, la racha vuelve a 0 y hoy queda como el último día. ' +
+        'Mañana se vuelve a empezar. ¿Seguro que ha caído una fresquita? 🍺',
       tone: 'coral',
       context: 'confession',
       buttons: [
@@ -924,8 +924,7 @@
 
     if (confirmed !== 'yes') return;
 
-    const relapseDay = isLongGapPending() ? await askRelapseDay() : today;
-    await applyRelapse(isValidISODate(relapseDay) ? relapseDay : today);
+    await applyRelapse(today);
   }
 
   async function recordDailyAnswer(answer, { showResult = true, fromNotification = false } = {}) {
@@ -1060,9 +1059,7 @@
           const dateInput = el.modalDate;
           if (dateInput) {
             dateInput.max = getTodayISO();
-            if (!isValidISODate(dateInput.value)) {
-              dateInput.value = getTodayISO();
-            }
+            dateInput.value = getTodayISO();
           }
         }
       }

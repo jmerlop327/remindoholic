@@ -928,6 +928,21 @@ button {
   background: #fff8f4;
 }
 
+.btn-confess {
+  width: 100%;
+  min-height: 3rem;
+  border: 1.5px dashed rgba(232, 79, 98, 0.42);
+  color: var(--coral-deep);
+  background: rgba(255, 248, 244, 0.7);
+  font-size: 0.95rem;
+}
+
+.btn-confess:hover {
+  border-color: rgba(232, 79, 98, 0.64);
+  background: #fff3ee;
+  box-shadow: 0 10px 22px rgba(232, 79, 98, 0.12);
+}
+
 .privacy-foot {
   padding: 0.35rem 0 0;
 }

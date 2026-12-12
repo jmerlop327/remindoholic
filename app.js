@@ -170,6 +170,7 @@
     el.checkToday = document.getElementById('check-today');
     el.btnNo = document.getElementById('btn-no');
     el.btnYes = document.getElementById('btn-yes');
+    el.btnConfess = document.getElementById('btn-confess');
 
     el.modal = document.getElementById('modal');
     el.modalIcon = document.getElementById('modal-icon');
@@ -192,6 +193,7 @@
     el.lastDrink.addEventListener('input', () => clearFieldError('date'));
     el.btnNo.addEventListener('click', () => handleDashboardAnswer('no'));
     el.btnYes.addEventListener('click', () => handleDashboardAnswer('yes'));
+    el.btnConfess.addEventListener('click', handleConfession);
 
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
@@ -303,11 +305,21 @@
     return `${capitalized} ${day} de ${month}`;
   }
 
+  function getGapReferenceDate() {
+    if (!state) return null;
+    if (state.lastCheckInDate) return state.lastCheckInDate;
+    if (!state.createdAt) return null;
+    const created = new Date(state.createdAt);
+    if (Number.isNaN(created.getTime())) return null;
+    return toISO(created);
+  }
+
   function isLongGapPending() {
-    if (!state || !state.lastCheckInDate) return false;
+    const reference = getGapReferenceDate();
+    if (!reference) return false;
     const today = getTodayISO();
-    if (state.lastCheckInDate === today) return false;
-    return daysBetween(state.lastCheckInDate, today) > 1;
+    if (reference === today) return false;
+    return daysBetween(reference, today) > 1;
   }
 
   function setDateMax() {
@@ -798,12 +810,13 @@
     if (needsSincerityCheck()) return false;
 
     const isGap = isLongGapPending();
+    const gapReference = isGap ? getGapReferenceDate() : null;
 
     const result = await showModal({
       icon: isGap ? '😬' : '🍺',
       title: isGap ? '¿Ha bebido algún refrigerio?' : '¿Ha caído una fresquita?',
       text: isGap
-        ? `Hace varios días que no me cuentas nada y yo empiezo a ponerme con cuidado. 💭 ¿Ha bebido algún refrigerio desde el ${formatFriendlyDate(state.lastCheckInDate)}? Si no, todo ok: la racha sigue.`
+        ? `Hace varios días que no me cuentas nada y yo empiezo a ponerme con cuidado. 💭 ¿Ha bebido algún refrigerio desde el ${formatFriendlyDate(gapReference)}? Si no, todo ok: la racha sigue.`
         : 'Sé sincero, que aquí no juzgamos. Si hoy ha caído, lo apuntamos y mañana se vuelve a empezar.',
       tone: 'gold',
       context: isGap ? 'daily-gap' : 'daily',
@@ -862,7 +875,9 @@
 
   async function applyRelapse(relapseDay) {
     const today = getTodayISO();
-    state.lastDrinkDate = relapseDay;
+    const safeRelapseDay =
+      isValidISODate(relapseDay) && relapseDay <= today ? relapseDay : today;
+    state.lastDrinkDate = safeRelapseDay;
     state.lastCheckInDate = today;
     state.lastCheckInAnswer = 'yes';
     state.sincerityCheckDate = addDaysISO(today, SINCERITY_DELAY_DAYS);
@@ -881,6 +896,36 @@
       return;
     }
     await recordDailyAnswer(answer);
+  }
+
+  async function handleConfession() {
+    if (!state) return;
+
+    const today = getTodayISO();
+
+    if (state.lastCheckInDate === today && state.lastCheckInAnswer === 'yes') {
+      showToast('Ya está apuntado hoy. Descansa, campeón. 😌');
+      return;
+    }
+
+    const confirmed = await showModal({
+      icon: '🤫',
+      title: '¿Confesión instantánea?',
+      text:
+        'Aquí no juzgamos, pero apuntamos. Si confirmas, la racha se reinicia y mañana se vuelve a empezar. ' +
+        '¿Seguro que ha caído una fresquita? 🍺',
+      tone: 'coral',
+      context: 'confession',
+      buttons: [
+        { label: 'Sí, he caído 🍺', value: 'yes', style: 'secondary' },
+        { label: 'No, era broma 💪', value: 'no', style: 'mint' },
+      ],
+    });
+
+    if (confirmed !== 'yes') return;
+
+    const relapseDay = isLongGapPending() ? await askRelapseDay() : today;
+    await applyRelapse(isValidISODate(relapseDay) ? relapseDay : today);
   }
 
   async function recordDailyAnswer(answer, { showResult = true, fromNotification = false } = {}) {
